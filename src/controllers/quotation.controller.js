@@ -14,8 +14,10 @@ export const createQuotation = async (req, res, next) => {
     const vendorIdInt = vendorId ? parseInt(vendorId, 10) : undefined;
     const amountFloat = amount ? parseFloat(amount) : 0;
 
-    let clientId = req.body.clientId || req.user.clientId;
-    if (!clientId) {
+    const roleName = String(req.user.role?.name || req.user.role || '').toLowerCase().replace(/[-\s]/g, '_');
+    const isClientRequester = ['client', 'customer', 'business_client', 'individual_client'].includes(roleName);
+    let clientId = req.body.clientId || (isClientRequester ? req.user.clientId : null);
+    if (!clientId && isClientRequester) {
       const clientRec = await prisma.client.findFirst({
         where: {
           OR: [

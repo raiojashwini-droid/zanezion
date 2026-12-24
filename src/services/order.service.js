@@ -257,9 +257,16 @@ export const createOrder = async (data, performerId, tenantId) => {
 
   const validOrderItems = [];
   const customItems = [];
+  const isCustomRequestOrder =
+    String(data.orderKind || data.order_kind || orderData.orderKind || orderData.order_kind || '').toLowerCase() === 'custom_request' ||
+    String(data.type || orderData.orderType || '').toLowerCase().includes('custom');
 
   if (items && Array.isArray(items)) {
     for (const item of items) {
+      if (item?.custom === true || isCustomRequestOrder) {
+        customItems.push(item);
+        continue;
+      }
       const rawItemId = item.itemId || item.id;
       const parsedItemId = rawItemId != null && !isNaN(Number(rawItemId)) ? Number(rawItemId) : null;
       const rawWhId = item.warehouseId || item.warehouse_id;
