@@ -103,3 +103,31 @@ export const refreshToken = async (req, res, next) => {
     next(error);
   }
 };
+
+export const updateDriverAvailability = async (req, res, next) => {
+  try {
+    const result = await authService.updateDriverAvailability(req.user.id, req.body?.isOnline);
+    sendResponse(res, 200, 'Driver availability updated', result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const registerDriverPushToken = async (req, res, next) => {
+  try {
+    const result = await authService.registerDriverPushToken(req.user.id, req.body?.pushToken, req.body?.platform);
+    sendResponse(res, 200, 'Driver push token registered', result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const uploadDriverDocument = async (req, res, next) => {
+  try {
+    const docType = req.body?.docType || 'document';
+    const result = await authService.uploadDriverDocument(req.user.id, docType, req.file);
+    sendResponse(res, 200, 'Driver document uploaded successfully', result);
+  } catch (error) {
+    next(error);
+  }
+};

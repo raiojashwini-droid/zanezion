@@ -36,6 +36,8 @@ router.post('/staff-register', upload.fields([
   { name: 'license', maxCount: 1 },
   { name: 'nib_doc', maxCount: 1 },
   { name: 'police_record', maxCount: 1 },
+  { name: 'vehicle_registration', maxCount: 1 },
+  { name: 'insurance', maxCount: 1 },
   { name: 'profile_pic', maxCount: 1 }
 ]), authController.staffRegister);
 router.post('/login', validate(loginSchema), authController.login);
@@ -49,5 +51,8 @@ router.post('/logout', authController.logout);
 router.get('/profile', authController.getProfile);
 router.put('/profile', validate(updateProfileSchema), authController.updateProfile);
 router.put('/change-password', validate(changePasswordSchema), authController.changePassword);
+router.put('/driver-availability', authController.updateDriverAvailability);
+router.post('/driver-push-token', authController.registerDriverPushToken);
+router.post('/driver-documents', upload.single('file'), authController.uploadDriverDocument);
 
 export default router;

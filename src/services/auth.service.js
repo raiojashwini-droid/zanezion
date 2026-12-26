@@ -635,3 +635,98 @@ export const registerStaff = async (data, files) => {
 
   return user;
 };
+
+export const updateDriverAvailability = async (userId, isOnline) => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new AppError('User not found', 404);
+  const currentBanking = (user.bankingInfo && typeof user.bankingInfo === 'object') ? user.bankingInfo : {};
+  const nextBanking = {
+    ...currentBanking,
+    isOnline: Boolean(isOnline),
+    lastAvailabilityAt: new Date().toISOString(),
+  };
+  await prisma.user.update({
+    where: { id: userId },
+    data: { bankingInfo: nextBanking },
+  });
+  return { isOnline: Boolean(isOnline) };
+};
+
+export const registerDriverPushToken = async (userId, pushToken, platform = 'unknown') => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new AppError('User not found', 404);
+  const currentBanking = (user.bankingInfo && typeof user.bankingInfo === 'object') ? user.bankingInfo : {};
+  const nextBanking = {
+    ...currentBanking,
+    expoPushToken: pushToken,
+    pushPlatform: platform,
+    pushUpdatedAt: new Date().toISOString(),
+  };
+  await prisma.user.update({
+    where: { id: userId },
+    data: { bankingInfo: nextBanking },
+  });
+  return { registered: true };
+};
+
+export const uploadDriverDocument = async (userId, docType, file) => {
+  if (!file) throw new AppError('Document file is required', 400);
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new AppError('User not found', 404);
+
+  const fileUrl = `/uploads/${file.filename}`;
+  const currentBanking = (user.bankingInfo && typeof user.bankingInfo === 'object') ? user.bankingInfo : {};
+  const extraDocs = (currentBanking.extraDocs && typeof currentBanking.extraDocs === 'object') ? currentBanking.extraDocs : {};
+  extraDocs[docType] = fileUrl;
+
+  const userUpdateData = {
+    bankingInfo: { ...currentBanking, extraDocs },
+  };
+  if (docType === 'passport') {
+    userUpdateData.hasPassport = true;
+    userUpdateData.passportUrl = fileUrl;
+  } else if (docType === 'drivers_license' || docType === 'license') {
+    userUpdateData.hasLicense = true;
+    userUpdateData.licenseUrl = fileUrl;
+  } else if (docType === 'nib_card' || docType === 'nib_doc') {
+    userUpdateData.hasNIB = true;
+    userUpdateData.nibUrl = fileUrl;
+  } else if (docType === 'profile_photo' || docType === 'profile_pic') {
+    userUpdateData.hasProfilePic = true;
+    userUpdateData.avatar = fileUrl;
+  }
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: userUpdateData,
+  });
+
+  const employee = await prisma.employee.findFirst({ where: { userId } });
+  if (employee) {
+    const existingDoc = await prisma.employeeDocument.findFirst({
+      where: { employeeId: employee.id, documentType: docType },
+    });
+    if (existingDoc) {
+      await prisma.employeeDocument.update({
+        where: { id: existingDoc.id },
+        data: { filePath: fileUrl, verificationStatus: 'pending' },
+      });
+    } else {
+      await prisma.employeeDocument.create({
+        data: {
+          tenantId: employee.tenantId || user.tenantId || 1,
+          employeeId: employee.id,
+          documentType: docType,
+          filePath: fileUrl,
+          verificationStatus: 'pending',
+        },
+      });
+    }
+  }
+
+  return {
+    documentType: docType,
+    filePath: fileUrl,
+    verificationStatus: 'pending',
+  };
+};

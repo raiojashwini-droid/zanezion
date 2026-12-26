@@ -124,3 +124,31 @@ export const deleteDelivery = async (req, res, next) => {
     next(error);
   }
 };
+
+export const uploadProofPhoto = async (req, res, next) => {
+  try {
+    const tenantIdToFilter = resolveTenantIdForOperations(req);
+    const type = String(req.body?.type || 'pod').toLowerCase();
+    const files = req.files && req.files.length > 0 ? req.files : (req.file ? [req.file] : []);
+    const result = await deliveryService.saveDeliveryProofPhotos(
+      parseDeliveryParamId(req.params.id),
+      files,
+      type,
+      tenantIdToFilter,
+      req.user.id
+    );
+    sendResponse(res, 200, 'Proof photo uploaded successfully', result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getDriverEarnings = async (req, res, next) => {
+  try {
+    const tenantIdToFilter = resolveTenantIdForOperations(req);
+    const result = await deliveryService.getDriverEarnings(req.user.id, tenantIdToFilter);
+    sendResponse(res, 200, 'Driver earnings fetched successfully', result);
+  } catch (error) {
+    next(error);
+  }
+};

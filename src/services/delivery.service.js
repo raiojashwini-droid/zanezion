@@ -1008,3 +1008,123 @@ export const deleteDelivery = async (id, tenantId, performerId, clientId = null)
 
   return true;
 };
+
+export const saveDeliveryProofPhotos = async (id, files, type, tenantId, performerId) => {
+  const delivery = await getDeliveryById(id, tenantId, null);
+  const uploadedUrls = (files || []).map((f) => `/uploads/${f.filename}`);
+  if (uploadedUrls.length === 0) {
+    throw new AppError('At least one photo file is required', 400);
+  }
+
+  const existingPOD = await prisma.proofOfDelivery.findFirst({
+    where: { deliveryId: delivery.id }
+  });
+
+  if (type === 'pickup') {
+    const pickupNote = `[Pickup Photos: ${uploadedUrls.join(', ')}]`;
+    const nextRemarks = delivery.remarks ? `${delivery.remarks}\n${pickupNote}` : pickupNote;
+    await prisma.delivery.update({
+      where: { id: delivery.id },
+      data: { remarks: nextRemarks }
+    });
+  } else {
+    const photoUrl = uploadedUrls[0];
+    if (existingPOD) {
+      await prisma.proofOfDelivery.update({
+        where: { id: existingPOD.id },
+        data: { deliveryPhoto: photoUrl }
+      });
+    } else {
+      await prisma.proofOfDelivery.create({
+        data: {
+          deliveryId: delivery.id,
+          tenantId: delivery.tenantId,
+          receiverName: 'Recipient',
+          deliveryPhoto: photoUrl
+        }
+      });
+    }
+  }
+
+  await logAudit({
+    module: 'DELIVERIES',
+    action: 'PROOF_PHOTO',
+    description: `Uploaded ${type || 'pod'} photo(s) for Delivery ${delivery.deliveryNumber}`,
+    newValue: { urls: uploadedUrls },
+    performedBy: performerId
+  });
+
+  return { deliveryId: delivery.id, type: type || 'pod', urls: uploadedUrls };
+};
+
+export const getDriverEarnings = async (userId, tenantId) => {
+  const employee = await prisma.employee.findFirst({ where: { userId } });
+  const whereClause = {
+    status: { in: ['delivered', 'completed'] },
+    ...(tenantId != null ? { tenantId } : {}),
+    ...(employee ? { assignedTo: employee.id } : {})
+  };
+
+  const completed = await prisma.delivery.findMany({
+    where: whereClause,
+    include: {
+      items: true,
+      order: true,
+      invoices: true
+    },
+    orderBy: { updatedAt: 'desc' }
+  });
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  let totalEarned = 0;
+  let totalMiles = 0;
+
+  const earnings = completed.map((d) => {
+    const total = Number(d.staffPayRate ?? d.deliveryFee ?? 15);
+    const miles = Number(d.routeDistance || 2.5);
+    const itemsArr = Array.isArray(d.items) ? d.items : [];
+    const isMulti = itemsArr.length > 1;
+    const stopPay = isMulti ? 2.0 : 0;
+    const basePay = Number(((total - stopPay) * 0.55).toFixed(2));
+    const distancePay = Number(((total - stopPay) * 0.30).toFixed(2));
+    const handlingPay = Number(Math.max(0, total - stopPay - basePay - distancePay).toFixed(2));
+
+    totalEarned += total;
+    totalMiles += miles;
+
+    const updated = d.updatedAt ? new Date(d.updatedAt) : new Date();
+    const dateStr = updated.toISOString().slice(0, 10);
+    const periodTag = dateStr === todayStr ? 'Today' : updated >= weekAgo ? 'This Week' : 'This Month';
+
+    const hasPaidInvoice = Array.isArray(d.invoices) && d.invoices.some((inv) => String(inv.status || '').toLowerCase() === 'paid');
+
+    return {
+      id: d.order?.orderNumber || d.deliveryNumber || `DEL-${d.id}`,
+      date: periodTag,
+      route: `${d.pickupLocation || 'Nassau Pickup'} -> ${d.dropLocation || 'Customer Drop-off'}`,
+      basePay,
+      distancePay,
+      stopPay,
+      handlingPay,
+      tips: 0,
+      incentives: 0,
+      adjustments: 0,
+      total: Number(total.toFixed(2)),
+      miles: Number(miles.toFixed(1)),
+      status: hasPaidInvoice ? 'Paid' : 'Pending',
+      completedAt: updated.toISOString()
+    };
+  });
+
+  return {
+    earnings,
+    summary: {
+      totalEarned: Number(totalEarned.toFixed(2)),
+      totalDelivered: earnings.length,
+      totalMiles: Number(totalMiles.toFixed(1)),
+      rating: earnings.length > 0 ? 5.0 : null
+    }
+  };
+};
