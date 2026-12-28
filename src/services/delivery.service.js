@@ -1059,14 +1059,13 @@ export const saveDeliveryProofPhotos = async (id, files, type, tenantId, perform
 
 export const getDriverEarnings = async (userId, tenantId) => {
   const employee = await prisma.employee.findFirst({ where: { userId } });
-  const whereClause = {
-    status: { in: ['delivered', 'completed'] },
+  const driverScopeWhere = {
     ...(tenantId != null ? { tenantId } : {}),
     ...(employee ? { assignedTo: employee.id } : {})
   };
 
-  const completed = await prisma.delivery.findMany({
-    where: whereClause,
+  const allDriverDeliveries = await prisma.delivery.findMany({
+    where: driverScopeWhere,
     include: {
       items: true,
       order: true,
@@ -1074,6 +1073,17 @@ export const getDriverEarnings = async (userId, tenantId) => {
     },
     orderBy: { updatedAt: 'desc' }
   });
+
+  const completed = allDriverDeliveries.filter((d) =>
+    ['delivered', 'completed'].includes(String(d.status || '').toLowerCase())
+  );
+  const cancelledCount = allDriverDeliveries.filter((d) =>
+    ['cancelled', 'canceled'].includes(String(d.status || '').toLowerCase())
+  ).length;
+  const incidents = allDriverDeliveries.filter((d) =>
+    ['failed', 'problem'].includes(String(d.status || '').toLowerCase())
+  ).length;
+  const totalAssigned = allDriverDeliveries.length;
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -1118,13 +1128,51 @@ export const getDriverEarnings = async (userId, tenantId) => {
     };
   });
 
+  let onTimeChecked = 0;
+  let onTimeCount = 0;
+  let activeMs = 0;
+
+  completed.forEach((d) => {
+    const start = d.dispatchDate ? new Date(d.dispatchDate) : (d.createdAt ? new Date(d.createdAt) : null);
+    const end = d.deliveryDate ? new Date(d.deliveryDate) : (d.updatedAt ? new Date(d.updatedAt) : null);
+    if (start && end && end > start) {
+      const diffMs = end.getTime() - start.getTime();
+      if (diffMs < 24 * 60 * 60 * 1000) {
+        activeMs += diffMs;
+      }
+    }
+    const deadline = d.etaSchedule || d.dueDate;
+    if (deadline && end) {
+      onTimeChecked += 1;
+      if (end.getTime() <= new Date(deadline).getTime()) {
+        onTimeCount += 1;
+      }
+    }
+  });
+
+  const acceptanceRate = totalAssigned > 0
+    ? Number((((totalAssigned - cancelledCount) / totalAssigned) * 100).toFixed(1))
+    : null;
+  const cancellationRate = totalAssigned > 0
+    ? Number(((cancelledCount / totalAssigned) * 100).toFixed(1))
+    : null;
+  const onTimeRate = onTimeChecked > 0
+    ? Number(((onTimeCount / onTimeChecked) * 100).toFixed(1))
+    : (completed.length > 0 ? 100 : null);
+  const activeHours = Number((activeMs / (1000 * 60 * 60)).toFixed(1));
+
   return {
     earnings,
     summary: {
       totalEarned: Number(totalEarned.toFixed(2)),
       totalDelivered: earnings.length,
       totalMiles: Number(totalMiles.toFixed(1)),
-      rating: earnings.length > 0 ? 5.0 : null
+      rating: earnings.length > 0 ? 5.0 : null,
+      acceptanceRate,
+      onTimeRate,
+      cancellationRate,
+      activeHours,
+      incidents
     }
   };
 };
