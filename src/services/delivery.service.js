@@ -640,7 +640,33 @@ export const updateDelivery = async (id, data, tenantId, performerId, clientId =
   delete parsedData.deliveryNumber;
   delete parsedData.tenantId;
 
-  if (parsedData.assigned_driver !== undefined || parsedData.driverId !== undefined || parsedData.assignedTo !== undefined || parsedData.driver !== undefined || parsedData.driverName !== undefined) {
+  if (['cancelled', 'canceled'].includes(String(parsedData.status || data.status || '').toLowerCase())) {
+    if (delivery.assignedTo) {
+      const existingMission = await prisma.mission.findFirst({
+        where: { deliveryId: delivery.id, assignedEmployeeId: delivery.assignedTo }
+      });
+      if (existingMission) {
+        await prisma.mission.updateMany({
+          where: { deliveryId: delivery.id, status: { notIn: ['completed', 'cancelled'] } },
+          data: { status: 'cancelled' }
+        });
+      } else {
+        await prisma.mission.create({
+          data: {
+            tenantId: delivery.tenantId,
+            missionNumber: `MSN-CXL-${delivery.id}-${Date.now().toString().slice(-4)}`,
+            missionType: String(delivery.missionType || 'DELIVERY').toUpperCase(),
+            deliveryId: delivery.id,
+            orderId: delivery.orderId || null,
+            assignedEmployeeId: delivery.assignedTo,
+            status: 'cancelled',
+            remarks: 'Cancelled and unassigned back to offers pool'
+          }
+        }).catch(() => {});
+      }
+    }
+    parsedData.assignedTo = null;
+  } else if (parsedData.assigned_driver !== undefined || parsedData.driverId !== undefined || parsedData.assignedTo !== undefined || parsedData.driver !== undefined || parsedData.driverName !== undefined) {
     const targetUserId = Number(parsedData.assigned_driver || parsedData.driverId || parsedData.assignedTo);
     if (parsedData.assignedTo === null || parsedData.assigned_driver === null || parsedData.driverId === null) {
       parsedData.assignedTo = null;
@@ -1091,13 +1117,22 @@ export const getDriverEarnings = async (userId, tenantId) => {
   const completed = allDriverDeliveries.filter((d) =>
     ['delivered', 'completed'].includes(String(d.status || '').toLowerCase())
   );
-  const cancelledCount = allDriverDeliveries.filter((d) =>
+  const cancelledFromDeliveries = allDriverDeliveries.filter((d) =>
     ['cancelled', 'canceled'].includes(String(d.status || '').toLowerCase())
   ).length;
+  const cancelledMissionsCount = employee
+    ? await prisma.mission.count({
+        where: {
+          assignedEmployeeId: employee.id,
+          status: { in: ['cancelled', 'canceled'] }
+        }
+      })
+    : 0;
+  const cancelledCount = Math.max(cancelledFromDeliveries, cancelledMissionsCount);
   const incidents = allDriverDeliveries.filter((d) =>
     ['failed', 'problem'].includes(String(d.status || '').toLowerCase())
   ).length;
-  const totalAssigned = allDriverDeliveries.length;
+  const totalAssigned = Math.max(allDriverDeliveries.length, completed.length + cancelledCount + incidents);
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
