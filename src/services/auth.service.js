@@ -614,6 +614,7 @@ export const registerStaff = async (data, files) => {
       data: {
         userId: newUser.id,
         tenantId: 1,
+        employeeCode: employment_status === 'independent_driver' ? `DRV-${newUser.id}` : `EMP-${newUser.id}`,
         firstName: name.split(' ')[0] || name,
         lastName: name.split(' ').slice(1).join(' ') || '',
         email,
