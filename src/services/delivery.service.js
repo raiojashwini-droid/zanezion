@@ -602,7 +602,10 @@ export const cancelDelivery = async (id, tenantId, performerId, clientId = null)
 export const updateDelivery = async (id, data, tenantId, performerId, clientId = null) => {
   const delivery = await getDeliveryById(id, tenantId, clientId);
 
-  if (['cancelled'].includes(delivery.status) || (delivery.status === 'delivered' && !data.signature)) {
+  const isReassigningCancelled = ['cancelled', 'canceled'].includes(String(delivery.status || '').toLowerCase()) &&
+    ['assigned', 'pending', 'ready_for_pickup', 'logistics'].includes(String(data.status || '').toLowerCase());
+
+  if ((['cancelled', 'canceled'].includes(delivery.status) && !isReassigningCancelled) || (delivery.status === 'delivered' && !data.signature)) {
     throw new AppError(`Cannot update delivery in ${delivery.status} status`, 400);
   }
 
