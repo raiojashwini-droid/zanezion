@@ -1,4 +1,5 @@
 import * as userService from '../services/user.service.js';
+import prisma from '../config/database.js';
 import { sendResponse } from '../utils/response.js';
 import cloudinary from '../config/cloudinary.js';
 import { resolveTenantId } from '../utils/tenantResolver.js';
@@ -186,6 +187,47 @@ export const getUserBankingInfo = async (req, res, next) => {
       userId: user.id,
       bankingInfo: user.bankingInfo || null
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const reviewStaff = async (req, res, next) => {
+  try {
+    const targetId = Number(req.params.id);
+    if (!targetId || Number.isNaN(targetId)) {
+      return sendResponse(res, 400, 'Invalid user ID');
+    }
+
+    const rawStatus = String(req.body?.status || 'Active').trim();
+    const normalizedUserStatus = rawStatus.toLowerCase() === 'active' ? 'Active' : rawStatus;
+    const normalizedEmployeeStatus = rawStatus.toLowerCase() === 'active' ? 'active' : rawStatus.toLowerCase();
+
+    const existing = await prisma.user.findUnique({ where: { id: targetId } });
+    if (!existing) {
+      return sendResponse(res, 404, 'User not found');
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: targetId },
+      data: { status: normalizedUserStatus }
+    });
+
+    await prisma.employee.updateMany({
+      where: { userId: targetId },
+      data: { status: normalizedEmployeeStatus }
+    });
+
+    updatedUser.password = undefined;
+
+    await logAudit({
+      module: 'USERS',
+      action: 'STAFF_REVIEW',
+      description: `Staff status updated to ${normalizedUserStatus} for user ID ${targetId}`,
+      performedBy: req.user.id
+    });
+
+    sendResponse(res, 200, 'Staff status updated successfully', updatedUser);
   } catch (error) {
     next(error);
   }

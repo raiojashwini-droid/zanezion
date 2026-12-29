@@ -21,6 +21,7 @@ router.get('/:id/banking', userController.getUserBankingInfo);
 
 // Must have create users permission
 router.post('/', checkPermission('USERS', 'CREATE'), enforceSubscriptionLimits, validate(createUserSchema), userController.createUser);
+router.put('/:id/review', checkPermission('USERS', 'UPDATE'), userController.reviewStaff);
 router.put('/:id', checkPermission('USERS', 'UPDATE'), validate(updateUserSchema), userController.updateUser);
 router.post('/:id/documents', checkPermission('USERS', 'UPDATE'), upload.single('file'), userController.uploadDocument);
 router.delete('/:id', checkPermission('USERS', 'DELETE'), userController.deleteUser);
