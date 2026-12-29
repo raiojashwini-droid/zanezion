@@ -41,14 +41,14 @@ export const createDelivery = async (data, performerId, tenantId) => {
     if (!isNaN(numericOrderId)) {
       order = await orderRepo.findOrderById(numericOrderId);
     }
-    
+
     if (!order) {
       const strId = String(data.orderId);
       if (strId.length >= 8) {
         // Just search directly if it looks like an order number format
         let formattedRef = strId;
         if (!strId.startsWith('ORD-') && strId.length === 8) {
-             formattedRef = `ORD-${strId.slice(0, 4)}-${strId.slice(4)}`;
+          formattedRef = `ORD-${strId.slice(0, 4)}-${strId.slice(4)}`;
         }
         order = await prisma.order.findFirst({
           where: {
@@ -162,7 +162,7 @@ export const createDelivery = async (data, performerId, tenantId) => {
     }
 
     const itemsToProcess = items || [];
-    
+
     // Build valid order items preserving real item names and unit prices
     const validItems = await Promise.all(itemsToProcess.map(async (it, index) => {
       let itemExists = null;
@@ -319,16 +319,16 @@ export const createDelivery = async (data, performerId, tenantId) => {
     if (item.orderItemId) {
       const numericOrderItemId = Number(item.orderItemId);
       if (!isNaN(numericOrderItemId) && numericOrderItemId > 0) {
-          orderItem = order.items?.find(oi => oi.id == numericOrderItemId);
+        orderItem = order.items?.find(oi => oi.id == numericOrderItemId);
       }
-    } 
-    
+    }
+
     if (!orderItem) {
       let numericItemId = Number(item.itemId);
       if (!isNaN(numericItemId) && numericItemId > 0) {
-          orderItem = order.items?.find(oi => oi.itemId == numericItemId);
+        orderItem = order.items?.find(oi => oi.itemId == numericItemId);
       }
-      
+
       if (!orderItem && order.items && order.items[i]) {
         orderItem = order.items[i];
         item.itemId = orderItem.itemId;
@@ -345,7 +345,7 @@ export const createDelivery = async (data, performerId, tenantId) => {
     if (!item.orderItemId) {
       item.orderItemId = orderItem.id;
     }
-    
+
     if (orderItem.warehouseId && orderItem.warehouseId !== data.warehouseId) {
       // Optional: Log mismatch but don't strictly block unless required
     }
@@ -360,7 +360,7 @@ export const createDelivery = async (data, performerId, tenantId) => {
         continue;
       }
     }
-    
+
     validDeliveryItems.push(item);
   }
 
@@ -564,7 +564,7 @@ export const getDeliveryById = async (id, tenantId, clientId = null) => {
       }
     });
   }
-  
+
   if (!delivery || (tenantId !== null && delivery.tenantId !== tenantId) || (clientId !== null && delivery.clientId !== clientId)) {
     throw new AppError('Delivery not found', 404);
   }
@@ -580,7 +580,7 @@ export const cancelDelivery = async (id, tenantId, performerId, clientId = null)
 
   await prisma.$transaction(async (tx) => {
     await deliveryRepo.updateDeliveryStatus(tx, id, 'cancelled');
-    
+
     // Auto cancel associated missions if any
     await tx.mission.updateMany({
       where: { deliveryId: id, status: { notIn: ['completed', 'cancelled'] } },
@@ -608,7 +608,7 @@ export const updateDelivery = async (id, data, tenantId, performerId, clientId =
 
   // Determine if delivery is transitioning to delivered
   const normNewStatus = String(data.status || '').toLowerCase();
-  const isTransitioningToDelivered = ['delivered', 'completed'].includes(normNewStatus) && 
+  const isTransitioningToDelivered = ['delivered', 'completed'].includes(normNewStatus) &&
     !['delivered', 'completed'].includes(String(delivery.status || '').toLowerCase());
 
   let updatedDelivery;
@@ -999,7 +999,7 @@ export const deleteDelivery = async (id, tenantId, performerId, clientId = null)
           where: { id: delivery.orderId },
           data: { status: 'logistics' }
         });
-      } catch (_) {}
+      } catch (_) { }
     }
   });
 
@@ -1097,7 +1097,7 @@ export const getDriverEarnings = async (userId, tenantId) => {
   let totalMiles = 0;
 
   const earnings = completed.map((d) => {
-    const total = Number(d.staffPayRate ?? d.deliveryFee ?? 15);
+    const total = Number(d.staffPayRate) || Number(d.deliveryFee) || 15;
     const miles = Number(d.routeDistance || 2.5);
     const itemsArr = Array.isArray(d.items) ? d.items : [];
     const isMulti = itemsArr.length > 1;
