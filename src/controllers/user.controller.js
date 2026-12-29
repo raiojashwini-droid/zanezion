@@ -1,5 +1,5 @@
 import * as userService from '../services/user.service.js';
-import prisma from '../config/database.js';
+import prisma from '../config/db.js';
 import { sendResponse } from '../utils/response.js';
 import cloudinary from '../config/cloudinary.js';
 import { resolveTenantId } from '../utils/tenantResolver.js';
