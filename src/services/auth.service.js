@@ -610,6 +610,15 @@ export const registerStaff = async (data, files) => {
       }
     });
 
+    let dept = await tx.department.findFirst({ where: { tenantId: 1 } });
+    if (!dept) {
+      dept = await tx.department.create({ data: { tenantId: 1, name: 'Operations', status: 'active' } });
+    }
+    let desig = await tx.designation.findFirst({ where: { tenantId: 1 } });
+    if (!desig) {
+      desig = await tx.designation.create({ data: { tenantId: 1, name: 'Driver', status: 'active' } });
+    }
+
     await tx.employee.create({
       data: {
         userId: newUser.id,
@@ -617,10 +626,13 @@ export const registerStaff = async (data, files) => {
         employeeCode: employment_status === 'independent_driver' ? `DRV-${newUser.id}` : `EMP-${newUser.id}`,
         firstName: name.split(' ')[0] || name,
         lastName: name.split(' ').slice(1).join(' ') || '',
-        email,
-        phone,
+        phone: phone || null,
+        departmentId: dept.id,
+        designationId: desig.id,
+        joiningDate: new Date(),
+        vehicleType: data.vehicleType || null,
+        vehiclePlate: data.plateNumber || null,
         status: 'pending',
-        employmentType: employment_status || 'Full Time',
       }
     });
 
