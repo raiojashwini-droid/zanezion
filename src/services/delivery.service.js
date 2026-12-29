@@ -669,6 +669,11 @@ export const updateDelivery = async (id, data, tenantId, performerId, clientId =
     }
     delete parsedData.assigned_driver;
     delete parsedData.driverId;
+  } else if (!delivery.assignedTo && performerId && ['assigned', 'at_pickup', 'picked_up', 'in_transit', 'approaching', 'delivered', 'completed'].includes(normNewStatus)) {
+    const performerEmp = await prisma.employee.findFirst({ where: { userId: Number(performerId) } });
+    if (performerEmp) {
+      parsedData.assignedTo = performerEmp.id;
+    }
   }
 
   if (parsedData.route_distance !== undefined) {

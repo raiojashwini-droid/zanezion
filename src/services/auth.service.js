@@ -82,6 +82,15 @@ export const loginUser = async (email, password, tenantId, ipAddress, userAgent)
     }
   }
 
+  try {
+    const emp = await prisma.employee.findFirst({ where: { userId: user.id } });
+    if (emp) {
+      user.employeeId = emp.id;
+      user.vehicleType = emp.vehicleType || user.vehicleType;
+      user.plateNumber = emp.vehiclePlate || user.plateNumber;
+    }
+  } catch (_) { }
+
   const token = jwt.sign(
     { id: user.id, email: user.email, roleId: user.roleId, tenantId: user.tenantId },
     config.jwtSecret,
@@ -252,6 +261,15 @@ export const getProfile = async (userId) => {
       } catch (_) { }
     }
   }
+
+  try {
+    const emp = await prisma.employee.findFirst({ where: { userId: user.id } });
+    if (emp) {
+      user.employeeId = emp.id;
+      user.vehicleType = emp.vehicleType || user.vehicleType;
+      user.plateNumber = emp.vehiclePlate || user.plateNumber;
+    }
+  } catch (_) { }
 
   const roleMenus = await prisma.roleMenu.findMany({
     where: { roleId: user.roleId },
@@ -574,17 +592,31 @@ export const registerStaff = async (data, files) => {
 
   // Use a transaction to ensure both User and Employee are created together
   const user = await prisma.$transaction(async (tx) => {
-    const bankingInfoData = (bank_name || account_number) ? {
-      bank: bank_name || '',
-      account: account_number || '',
-      routing: routing_number || '',
-      method: 'Direct Deposit'
-    } : null;
-
     const passportFile = files?.passport?.[0]?.filename;
     const licenseFile = files?.license?.[0]?.filename;
     const nibFile = files?.nib_doc?.[0]?.filename;
     const profilePicFile = files?.profile_pic?.[0]?.filename;
+    const policeRecordFile = files?.police_record?.[0]?.filename;
+    const vehicleRegFile = files?.vehicle_registration?.[0]?.filename;
+    const insuranceFile = files?.insurance?.[0]?.filename;
+
+    const driverDocs = {
+      ...(passportFile ? { passport: `/uploads/${passportFile}` } : {}),
+      ...(nibFile ? { nib_card: `/uploads/${nibFile}` } : {}),
+      ...(policeRecordFile ? { police_record: `/uploads/${policeRecordFile}` } : {}),
+      ...(licenseFile ? { drivers_license: `/uploads/${licenseFile}` } : {}),
+      ...(vehicleRegFile ? { vehicle_registration: `/uploads/${vehicleRegFile}` } : {}),
+      ...(insuranceFile ? { insurance: `/uploads/${insuranceFile}` } : {}),
+      ...(profilePicFile ? { profile_photo: `/uploads/${profilePicFile}` } : {}),
+    };
+
+    const bankingInfoData = (bank_name || account_number || Object.keys(driverDocs).length > 0) ? {
+      bank: bank_name || '',
+      account: account_number || '',
+      routing: routing_number || '',
+      method: 'Direct Deposit',
+      driverDocs,
+    } : null;
 
     const newUser = await tx.user.create({
       data: {
