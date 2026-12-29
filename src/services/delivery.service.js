@@ -1097,8 +1097,8 @@ export const getDriverEarnings = async (userId, tenantId) => {
   let totalMiles = 0;
 
   const earnings = completed.map((d) => {
-    const total = Number(d.staffPayRate) || Number(d.deliveryFee) || 15;
-    const miles = Number(d.routeDistance || 2.5);
+    const total = Number(d.staffPayRate ?? d.deliveryFee ?? 0);
+    const miles = Number(d.routeDistance ?? 0);
     const itemsArr = Array.isArray(d.items) ? d.items : [];
     const isMulti = itemsArr.length > 1;
     const stopPay = isMulti ? 2.0 : 0;
