@@ -815,7 +815,13 @@ export const updateDelivery = async (id, data, tenantId, performerId, clientId =
   if (delivery.orderId && !isNaN(Number(delivery.orderId)) && Number(delivery.orderId) > 0) {
     let orderTargetStatus = null;
     const normDelStatus = String(data.status || parsedData.status || '').toLowerCase().replace(/\s+/g, '_');
-    if (['delivered', 'completed'].includes(normDelStatus)) {
+    if (['cancelled', 'canceled'].includes(normDelStatus)) {
+      orderTargetStatus = 'cancelled';
+      await prisma.mission.updateMany({
+        where: { deliveryId: delivery.id, status: { notIn: ['completed', 'cancelled'] } },
+        data: { status: 'cancelled' }
+      }).catch(() => {});
+    } else if (['delivered', 'completed'].includes(normDelStatus)) {
       orderTargetStatus = 'completed';
     } else if (['in_transit', 'en_route', 'dispatched', 'on_way'].includes(normDelStatus)) {
       orderTargetStatus = 'in_transit';
