@@ -61,7 +61,7 @@ export const loginUser = async (email, password, tenantId, ipAddress, userAgent)
             where: { id: user.id },
             data: { tenantId: client.tenantId }
           });
-        } catch (_) {}
+        } catch (_) { }
       }
     }
 
@@ -78,7 +78,7 @@ export const loginUser = async (email, password, tenantId, ipAddress, userAgent)
           user.tenantCompanyName = saasOwner.companyName;
           user.tenantLogoUrl = saasOwner.logoUrl;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
   }
 
@@ -232,7 +232,7 @@ export const getProfile = async (userId) => {
             where: { id: user.id },
             data: { tenantId: client.tenantId }
           });
-        } catch (_) {}
+        } catch (_) { }
       }
     }
 
@@ -249,7 +249,7 @@ export const getProfile = async (userId) => {
           user.tenantCompanyName = saasOwner.companyName;
           user.tenantLogoUrl = saasOwner.logoUrl;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
   }
 
