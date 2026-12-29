@@ -299,7 +299,11 @@ export const updateProfile = async (userId, data, tenantId, ipAddress, userAgent
   if (data.avatar !== undefined) payload.avatar = data.avatar;
   if (data.birthday !== undefined) payload.birthday = data.birthday ? new Date(data.birthday) : null;
   if (data.nibNumber !== undefined) payload.nibNumber = data.nibNumber || null;
-  if (data.bankingInfo !== undefined) payload.bankingInfo = data.bankingInfo || {};
+  if (data.bankingInfo !== undefined) {
+    const current = await prisma.user.findUnique({ where: { id: userId }, select: { bankingInfo: true } });
+    const prevBank = (current?.bankingInfo && typeof current.bankingInfo === 'object') ? current.bankingInfo : {};
+    payload.bankingInfo = { ...prevBank, ...(data.bankingInfo || {}) };
+  }
 
   if (data.password) {
     payload.password = await bcrypt.hash(data.password, 10);
@@ -307,6 +311,24 @@ export const updateProfile = async (userId, data, tenantId, ipAddress, userAgent
 
   const updated = await userRepository.updateUser(userId, payload);
   updated.password = undefined;
+
+  const empUpdates = {};
+  if (data.vehicleType !== undefined) empUpdates.vehicleType = data.vehicleType || null;
+  if (data.plateNumber !== undefined) empUpdates.vehiclePlate = data.plateNumber || null;
+  if (data.phone !== undefined) empUpdates.phone = data.phone || null;
+  if (payload.name !== undefined) {
+    empUpdates.firstName = payload.name.split(' ')[0] || payload.name;
+    empUpdates.lastName = payload.name.split(' ').slice(1).join(' ') || '';
+  }
+  if (Object.keys(empUpdates).length > 0) {
+    await prisma.employee.updateMany({ where: { userId }, data: empUpdates }).catch(() => {});
+  }
+  const emp = await prisma.employee.findFirst({ where: { userId } });
+  if (emp) {
+    updated.employeeId = emp.id;
+    updated.vehicleType = emp.vehicleType || updated.vehicleType;
+    updated.plateNumber = emp.vehiclePlate || updated.plateNumber;
+  }
 
   await logAudit({
     module: 'AUTH',

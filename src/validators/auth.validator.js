@@ -47,12 +47,14 @@ export const updateProfileSchema = z.object({
       message: 'User must be at least 18 years old and birthday cannot be in the future',
     }),
     nibNumber: z.string().nullable().optional(),
+    vehicleType: z.string().nullable().optional(),
+    plateNumber: z.string().nullable().optional(),
     bankingInfo: z.object({
       bank: z.string().nullable().optional(),
       account: z.string().nullable().optional(),
       routing: z.string().nullable().optional(),
       method: z.string().nullable().optional(),
-    }).nullable().optional(),
+    }).passthrough().nullable().optional(),
   }),
 });
 
