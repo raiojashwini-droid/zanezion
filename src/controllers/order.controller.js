@@ -80,7 +80,12 @@ export const createOrder = async (req, res, next) => {
     }
 
     // For customers, their orders MUST strictly belong to their own client record on their tenant
-    if (isCustomerRole) {
+    if (isMerchantRole) {
+      const vendorRec = req.user.email
+        ? await prisma.vendor.findFirst({ where: { email: req.user.email }, select: { id: true } })
+        : null;
+      req.query.vendorId = vendorRec ? vendorRec.id : -1;
+    } else if (isCustomerRole) {
       let customerClient = null;
       if (req.user.email) {
         if (req.user.tenantId && req.user.tenantId !== 1) {
@@ -143,6 +148,7 @@ export const getOrders = async (req, res, next) => {
     const isHQStaff = ['SUPER_ADMIN', 'SUPERADMIN', 'ADMIN', 'OPERATIONS', 'LOGISTICS', 'CONCIERGE', 'STAFF', 'PROCUREMENT', 'INVENTORY'].includes(roleName) && userTenant === 1;
     const isCustomerRole = ['INDIVIDUAL_CLIENT', 'CUSTOMER'].includes(roleName);
     const isClientRole = ['BUSINESS_CLIENT', 'CLIENT'].includes(roleName);
+    const isMerchantRole = ['MERCHANT', 'VENDOR'].includes(roleName);
     const isChauffeurQuery = String(req.query.orderType || '').toUpperCase() === 'CHAUFFEUR';
 
     // Multi-tenant isolation:
@@ -155,7 +161,12 @@ export const getOrders = async (req, res, next) => {
           ? (req.query.tenantId ? Number(req.query.tenantId) : 1)
           : resolveTenantId(req));
 
-    if (isCustomerRole) {
+    if (isMerchantRole) {
+      const vendorRec = req.user.email
+        ? await prisma.vendor.findFirst({ where: { email: req.user.email }, select: { id: true } })
+        : null;
+      req.query.vendorId = vendorRec ? vendorRec.id : -1;
+    } else if (isCustomerRole) {
       let resolvedClientId = req.user.clientId;
       if (!resolvedClientId) {
         const clientRec = (req.user.email && req.user.tenantId && req.user.tenantId !== 1

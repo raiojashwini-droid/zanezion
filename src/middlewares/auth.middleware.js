@@ -171,6 +171,12 @@ export const checkPermission = (routeIdentifier, action) => {
       }
 
       const roleNameLower = roleName.toLowerCase();
+      if (['merchant', 'vendor'].includes(roleNameLower) && (
+        (routeIdentifier === 'ORDERS' && ['READ', 'UPDATE'].includes(action)) ||
+        (routeIdentifier === 'SUPPORT' && ['READ', 'CREATE'].includes(action))
+      )) {
+        return next();
+      }
       console.log(`[RBAC] DEBUG: Role=${roleName}, Route=${routeIdentifier}, Action=${action}`);
 
       // --- RBAC SPECIFIC FOR INVENTORY, VENDORS, WAREHOUSES, STOCK ---
@@ -183,7 +189,7 @@ export const checkPermission = (routeIdentifier, action) => {
           return next();
         }
 
-        const allowedWriteRoles = ['super_admin', 'superadmin', 'admin', 'saas_client', 'saas client', 'business_client', 'business client', 'client', 'inventory', 'inventory_manager', 'inventory manager'];
+        const allowedWriteRoles = ['super_admin', 'superadmin', 'admin', 'saas_client', 'saas client', 'business_client', 'business client', 'client', 'inventory', 'inventory_manager', 'inventory manager', 'merchant', 'vendor'];
         const isAllowedWrite = allowedWriteRoles.includes(roleNameLower);
 
         if (!isAllowedWrite) {

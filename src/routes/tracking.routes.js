@@ -6,6 +6,7 @@ const router = express.Router();
 
 router.use(authenticate);
 
+router.get('/my-orders', trackingController.getMyOrderTracking);
 router.get('/', checkPermission('TRACKING', 'READ'), trackingController.getTracking);
 router.post('/', checkPermission('TRACKING', 'CREATE'), trackingController.createTracking);
 router.put('/:id', checkPermission('TRACKING', 'UPDATE'), trackingController.updateTracking);

@@ -671,14 +671,28 @@ export const updateDelivery = async (id, data, tenantId, performerId, clientId =
     if (parsedData.assignedTo === null || parsedData.assigned_driver === null || parsedData.driverId === null) {
       parsedData.assignedTo = null;
     } else if (!isNaN(targetUserId) && targetUserId > 0) {
-      let emp = await prisma.employee.findFirst({ where: { userId: targetUserId } });
+      let emp = await prisma.employee.findFirst({ where: { userId: targetUserId }, include: { user: true } });
       if (!emp) {
-        emp = await prisma.employee.findUnique({ where: { id: targetUserId } });
+        emp = await prisma.employee.findUnique({ where: { id: targetUserId }, include: { user: true } });
       }
       if (!emp) {
-        emp = await prisma.employee.findFirst({ where: { tenantId } });
+        emp = await prisma.employee.findFirst({ where: { tenantId }, include: { user: true } });
       }
       if (emp) {
+        const empStatus = String(emp.status || '').toLowerCase();
+        const userStatus = String(emp.user?.status || 'active').toLowerCase();
+        if (['pending', 'rejected', 'suspended', 'inactive'].includes(empStatus) || ['pending', 'rejected', 'suspended', 'inactive'].includes(userStatus)) {
+          throw new AppError('Cannot assign an unapproved or inactive driver. Driver must be approved first.', 400);
+        }
+        const isIndependent = String(emp.employeeCode || '').toUpperCase().startsWith('DRV-') ||
+          String(emp.user?.employmentStatus || '').toLowerCase() === 'independent_driver';
+        const isChauffeurOrRefrigerated =
+          String(delivery.missionType || '').toLowerCase().includes('chauffeur') ||
+          String(delivery.order?.orderType || '').toUpperCase() === 'CHAUFFEUR' ||
+          String(delivery.remarks || '').toLowerCase().includes('refrigerat');
+        if (isIndependent && isChauffeurOrRefrigerated) {
+          throw new AppError('Chauffeur and refrigerated deliveries are restricted to approved ZaneZion staff.', 400);
+        }
         parsedData.assignedTo = emp.id;
       }
     } else if (parsedData.driver || parsedData.driverName) {
