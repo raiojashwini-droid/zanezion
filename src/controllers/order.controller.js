@@ -80,12 +80,7 @@ export const createOrder = async (req, res, next) => {
     }
 
     // For customers, their orders MUST strictly belong to their own client record on their tenant
-    if (isMerchantRole) {
-      const vendorRec = req.user.email
-        ? await prisma.vendor.findFirst({ where: { email: req.user.email }, select: { id: true } })
-        : null;
-      req.query.vendorId = vendorRec ? vendorRec.id : -1;
-    } else if (isCustomerRole) {
+    if (isCustomerRole) {
       let customerClient = null;
       if (req.user.email) {
         if (req.user.tenantId && req.user.tenantId !== 1) {
@@ -119,6 +114,8 @@ export const createOrder = async (req, res, next) => {
 
     req.body.metadata = {
       ...existingMeta,
+      ...(req.body.storeName ? { storeName: req.body.storeName } : {}),
+      ...(req.body.storeAddress ? { storeAddress: req.body.storeAddress } : {}),
       customer_id: req.user.id,
       created_by: req.user.id,
       user_id: req.user.id,

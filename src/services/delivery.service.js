@@ -477,6 +477,7 @@ export const ensureDeliveryForOrder = async (orderOrId, tx = null) => {
   const remarksData = {
     manifestItems,
     items: manifestItems,
+    storeName: meta.storeName || order.vendor?.name || null,
     customer_name: meta.customer_name || meta.client_name || order.client?.companyName || null,
     delivery_instructions: meta.delivery_instructions || null,
     route: dropLocation || ''
